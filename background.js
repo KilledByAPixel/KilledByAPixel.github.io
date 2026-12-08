@@ -314,7 +314,7 @@ const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const RES = 2;        // render scale in css pixels; >1 supersamples away the
                       // moire these high frequency shaders throw off at 1:1
-const MAX_PIXELS = 8e6; // ceiling: small windows get the full 2x, 4k lands near 1:1
+const MAX_PIXELS = 3e6; // ceiling: keeps laptops cool while still supersampling small viewports
 const FPS = 30;       // background does not need 60
 const SPEED = .12;    // shader time per second
 const BRIGHTNESS = 1; // lifts the shader's own colors; pairs with --veil in the css
@@ -338,9 +338,13 @@ const FRAGMENT_PRE =
     'uniform vec3 iResolution;' +
     'uniform vec4 iTweakA;' +
     'uniform vec4 iTweakB;' +
+    'uniform vec3 iColor;' +
     'out vec4 outColor;\n';
 const FRAGMENT_POST =
-    '\nvoid main(){mainImage(outColor,gl_FragCoord.xy);outColor.a=1.;}';
+    '\nvec3 _adj(vec3 c,vec3 k){c=clamp(c,0.,1.);const vec3 u=vec3(.57735);float cs=cos(k.x);' +
+    'c=c*cs+cross(u,c)*sin(k.x)+u*dot(u,c)*(1.-cs);' +
+    'return mix(vec3(dot(c,vec3(.2126,.7152,.0722))),c,k.y)*k.z;}' +
+    'void main(){mainImage(outColor,gl_FragCoord.xy);outColor.rgb=_adj(outColor.rgb,iColor);outColor.a=1.;}';
 
 const compile = (type, source) =>
 {
@@ -408,10 +412,11 @@ const randomize = () =>
     gl.useProgram(program);
     uniforms =
     {
-        res:  gl.getUniformLocation(program, 'iResolution'),
-        time: gl.getUniformLocation(program, 'iTime'),
-        a:    gl.getUniformLocation(program, 'iTweakA'),
-        b:    gl.getUniformLocation(program, 'iTweakB'),
+        res:   gl.getUniformLocation(program, 'iResolution'),
+        time:  gl.getUniformLocation(program, 'iTime'),
+        a:     gl.getUniformLocation(program, 'iTweakA'),
+        b:     gl.getUniformLocation(program, 'iTweakB'),
+        color: gl.getUniformLocation(program, 'iColor'),
     };
 
     // 8 random knobs, same layout the OS13k background used
@@ -421,10 +426,9 @@ const randomize = () =>
     gl.uniform4f(uniforms.a, 10*t[0], 10*t[1], t[2], t[3]);
     gl.uniform4f(uniforms.b, t[4], t[5], t[6], t[7]);
 
-    // random hue spin and start time so no two loads look alike
+    // random hue spin (applied in-shader to avoid a per-frame CSS filter pass)
     const hue = Math.random()*360|0;
-    canvas.style.filter =
-        `hue-rotate(${hue}deg) brightness(${BRIGHTNESS}) saturate(${SATURATION})`;
+    gl.uniform3f(uniforms.color, hue * Math.PI / 180, SATURATION, BRIGHTNESS);
     time = Math.random()*50;
 
     // report what is actually on screen: which shader, and a seed that
@@ -468,11 +472,11 @@ const draw = () =>
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 };
 
-let running = true, lastFrame = 0;
+let running = true, paused = false, lastFrame = 0;
 
 const step = (now) =>
 {
-    if (!running)
+    if (!running || paused)
         return;
     requestAnimationFrame(step);
     if (now - lastFrame < 1000/FPS)
@@ -481,6 +485,21 @@ const step = (now) =>
     lastFrame = now;
     resize();
     draw();
+};
+
+const syncLoop = () =>
+{
+    if (REDUCED)
+        return;
+    const active = !document.hidden && !paused;
+    if (!active)
+        running = false;
+    else if (!running)
+    {
+        running = true;
+        lastFrame = performance.now();
+        requestAnimationFrame(step);
+    }
 };
 
 resize();
@@ -495,17 +514,9 @@ if (REDUCED)
 else
 {
     requestAnimationFrame(step);
-    document.addEventListener('visibilitychange', () =>
-    {
-        if (document.hidden)
-            running = false;
-        else if (!running)
-        {
-            running = true;
-            lastFrame = performance.now();
-            requestAnimationFrame(step);
-        }
-    });
+    document.addEventListener('visibilitychange', syncLoop);
+    addEventListener('bg-pause',  () => { paused = true;  syncLoop(); });
+    addEventListener('bg-resume', () => { paused = false; syncLoop(); });
 }
 
 // the readout doubles as the reshuffle button
@@ -515,7 +526,7 @@ if (hud)
 // click the background to roll a new shader
 document.addEventListener('click', e =>
 {
-    if (e.target.closest('a,button,iframe,input,.card,.video-card,.gallery-item,.avatar-frame,.lightbox'))
+    if (e.target.closest('a,button,iframe,input,.about,.hud,.card,.video-card,.gallery-item,.lightbox,footer'))
         return;
     if (getSelection().toString())
         return;     // let people select text without rerolling

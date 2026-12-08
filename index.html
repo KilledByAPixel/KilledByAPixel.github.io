@@ -233,6 +233,31 @@
     .link:hover, .link:focus-visible{ color:var(--ice); border-color:var(--ice) }
 
     /* ── videos ──────────────────────────────────── */
+    /* a thumbnail stands in for each player; the real YouTube embed only
+       loads on click, so four players don't weigh down the first paint */
+    .yt{
+      position:relative; display:block; overflow:hidden;
+      aspect-ratio:16/9; margin-bottom:14px;
+      background:#000; line-height:0;
+    }
+    .yt img{
+      width:100%; height:100%; display:block; object-fit:cover;
+      filter:saturate(.85) brightness(.82);
+      transition:filter 400ms var(--ease), transform 700ms var(--ease);
+    }
+    .yt::after{
+      content:"\25B6\FE0E";
+      position:absolute; left:50%; top:50%; transform:translate(-50%,-50%);
+      width:68px; height:46px;
+      display:flex; align-items:center; justify-content:center;
+      font:400 15px/1 "JetBrains Mono", monospace;
+      color:var(--ice);
+      background:var(--deep);
+      border:1px solid var(--hot);
+      transition:border-color 180ms var(--ease), background 180ms var(--ease);
+    }
+    .yt:hover img, .yt:focus-visible img{ filter:none; transform:scale(1.03) }
+    .yt:hover::after, .yt:focus-visible::after{ border-color:var(--ice); background:var(--void) }
     .video-card iframe{
       width:100%; aspect-ratio:16/9; display:block;
       border:0; margin-bottom:14px;
@@ -414,6 +439,7 @@
           <p>Explore the night sky from your web browser.</p>
           <div class="meta">
             <a class="link" href="https://cosmodial.3d2k.com">Open</a>
+            <a class="link" href="https://play.google.com/store/apps/details?id=com.cosmodial.app">Google Play</a>
             <a class="link" href="https://github.com/KilledByAPixel/Cosmodial">Repo</a>
           </div>
         </article>
@@ -550,25 +576,25 @@
       <h2 class="shead"><span>Video</span><span class="n"></span></h2>
       <div class="grid">
         <article class="video-card">
-          <iframe src="https://www.youtube.com/embed/CagnRwPkw_M" loading="lazy" allowfullscreen title="JavaScript Haikus"></iframe>
+          <a class="yt" href="https://www.youtube.com/watch?v=CagnRwPkw_M" data-id="CagnRwPkw_M" data-title="JavaScript Haikus" aria-label="Play video: JavaScript Haikus"><img loading="lazy" src="https://i.ytimg.com/vi/CagnRwPkw_M/sddefault.jpg" alt=""></a>
           <h3>JAVASCRIPT HAIKUS</h3>
           <p>2024 – Live at Nerd Nite Austin</p>
         </article>
 
         <article class="video-card">
-          <iframe src="https://www.youtube.com/embed/_dXKU0WgAj8" loading="lazy" allowfullscreen title="Making Awesome Games with LittleJS"></iframe>
+          <a class="yt" href="https://www.youtube.com/watch?v=_dXKU0WgAj8" data-id="_dXKU0WgAj8" data-title="Making Awesome Games with LittleJS" aria-label="Play video: Making Awesome Games with LittleJS"><img loading="lazy" src="https://i.ytimg.com/vi/_dXKU0WgAj8/maxresdefault.jpg" alt=""></a>
           <h3>MAKING GAMES WITH LITTLEJS</h3>
           <p>2022 – JS GameDev Summit</p>
         </article>
 
         <article class="video-card">
-          <iframe src="https://www.youtube.com/embed/HC0GGkNZPgs" loading="lazy" allowfullscreen title="Dual Axis Illusion"></iframe>
+          <a class="yt" href="https://www.youtube.com/watch?v=HC0GGkNZPgs" data-id="HC0GGkNZPgs" data-title="Dual Axis Illusion" aria-label="Play video: Dual Axis Illusion"><img loading="lazy" src="https://i.ytimg.com/vi/HC0GGkNZPgs/maxresdefault.jpg" alt=""></a>
           <h3>DUAL AXIS ILLUSION</h3>
           <p>Best Illusion of the Year Contest – 2019</p>
         </article>
 
         <article class="video-card">
-          <iframe src="https://www.youtube.com/embed/m9VMf790ld8" loading="lazy" allowfullscreen title="Piroot Game Trailer"></iframe>
+          <a class="yt" href="https://www.youtube.com/watch?v=m9VMf790ld8" data-id="m9VMf790ld8" data-title="Piroot Game Trailer" aria-label="Play video: Piroot Game Trailer"><img loading="lazy" src="https://i.ytimg.com/vi/m9VMf790ld8/hqdefault.jpg" alt=""></a>
           <h3>PIROOT TRAILER</h3>
           <p><a href="https://store.steampowered.com/app/2523510/Piroot">Action adventure coming soon to Steam.</a></p>
         </article>
@@ -654,6 +680,19 @@
         });
         img.addEventListener('mouseleave', () => { img.style.transform = ''; });
       });
+
+    /* ── videos load their player on click ─────── */
+    document.querySelectorAll('.yt').forEach(a => {
+      a.addEventListener('click', (e) => {
+        e.preventDefault();
+        const f = document.createElement('iframe');
+        f.src = `https://www.youtube.com/embed/${a.dataset.id}?autoplay=1`;
+        f.title = a.dataset.title;
+        f.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
+        f.allowFullscreen = true;
+        a.replaceWith(f);
+      });
+    });
 
     /* ── section heads report what they hold ───── */
     document.querySelectorAll('.section').forEach(section => {
